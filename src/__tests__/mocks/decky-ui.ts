@@ -21,12 +21,6 @@ export const Field = () => null
 export const showModal = () => {}
 export const showContextMenu = () => {}
 export const afterPatch = () => {}
-export const fakeRenderComponent = () => ({ type: null })
-export const findInReactTree = () => null
-export const findModuleChild = () => null
-export const appDetailsClasses = { InnerContainer: 'inner-container' }
-export const createReactTreePatcher = () => {}
-export const ReactRouter = {}
 export const ProgressBarWithInfo = () => null
 export type ShowModalResult = {
   Close: () => void

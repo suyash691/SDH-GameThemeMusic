@@ -42,7 +42,7 @@ export default function ChangePage({
   const t = useTranslations()
   const { settings } = useSettings()
   const { appid } = useParams<{ appid: string }>()
-  const appDetails = appStore.GetAppOverviewByGameID(parseInt(appid))
+  const appDetails = appStore.GetAppOverviewByAppID(parseInt(appid))
   const appName = appDetails?.display_name?.replace(/(™|®|©)/g, '')
   const [selected, setSelected] = useState<string | undefined>()
   const [searchTerm, setSearchTerm] = useState(currentSearch)

@@ -12,7 +12,7 @@ const useThemeMusic = (appId: number) => {
     videoId: '',
     audioUrl: ''
   })
-  const appDetails = appStore.GetAppOverviewByGameID(appId)
+  const appDetails = appStore.GetAppOverviewByAppID(appId)
   const appName = appDetails?.display_name?.replace(/(™|®|©)/g, '')
 
   const ready = Boolean(appName?.length) && !settingsLoading

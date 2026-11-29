@@ -21,7 +21,7 @@ export default function ChangeTheme() {
   const t = useTranslations()
   const { settings, isLoading: settingsLoading } = useSettings()
   const { appid } = useParams<{ appid: string }>()
-  const appDetails = appStore.GetAppOverviewByGameID(parseInt(appid))
+  const appDetails = appStore.GetAppOverviewByAppID(parseInt(appid))
   const appName = appDetails?.display_name?.replace(/(™|®|©)/g, '')
 
   const [videos, setVideos] = useState<

@@ -19,7 +19,7 @@ export default function GameSettings() {
   const t = useTranslations()
   const { settings, isLoading: settingsIsLoading } = useSettings()
   const { appid } = useParams<{ appid: string }>()
-  const appDetails = appStore.GetAppOverviewByGameID(parseInt(appid))
+  const appDetails = appStore.GetAppOverviewByAppID(parseInt(appid))
   const appName = appDetails?.display_name
 
   const [currentAudio, setCurrentAudio] = useState<string>()

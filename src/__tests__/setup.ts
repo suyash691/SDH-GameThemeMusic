@@ -14,7 +14,7 @@ vi.mock('localforage', () => ({
 
 // Mock Steam globals
 ;(globalThis as Record<string, unknown>).appStore = {
-  GetAppOverviewByGameID: () => ({ display_name: 'Test Game', appid: '12345' })
+  GetAppOverviewByAppID: () => ({ display_name: 'Test Game', appid: '12345' })
 }
 ;(globalThis as Record<string, unknown>).SteamClient = {
   GameSessions: {

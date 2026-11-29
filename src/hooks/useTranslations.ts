@@ -9,16 +9,20 @@ function getCurrentLanguage(): keyof typeof languages {
   return languages[lang] ? lang : 'en'
 }
 
+type TranslationKey = keyof (typeof languages)['en']
+// Untranslated keys fall back to English.
+type TranslationTable = Partial<Record<TranslationKey, string>>
+
 function useTranslations() {
   const [lang] = useState(getCurrentLanguage())
   return function (
-    key: keyof (typeof languages)['en'],
+    key: TranslationKey,
     replacements: { [key: string]: string } = {}
   ): string {
     let result
-    //
-    if (languages[lang]?.[key]?.length) {
-      result = languages[lang]?.[key]
+    const table: TranslationTable = languages[lang]
+    if (table?.[key]?.length) {
+      result = table[key]
     } else if (languages.en?.[key]?.length) {
       result = languages.en?.[key]
     } else {

@@ -39,6 +39,8 @@ import useInvidiousInstances from '../../hooks/useInvidiousInstances'
 import { toaster } from '@decky/api'
 import { getResolver } from '../../actions/audio'
 import PanelSocialButton from './socialButton'
+import CurrentGame from './currentGame'
+import Diagnostics from './diagnostics'
 import { isCustomInstance } from '../../utils'
 
 export default function Index() {
@@ -189,6 +191,7 @@ export default function Index() {
 
   return (
     <div>
+      <CurrentGame />
       <PanelSection title={t('settings')}>
         <PanelSectionRow>
           <SliderField
@@ -365,6 +368,7 @@ export default function Index() {
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
+      <Diagnostics />
       <PanelSection title={t('extras')}>
         <PanelSocialButton
           icon={<SiDiscord fill="#5865F2" />}

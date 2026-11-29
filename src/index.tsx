@@ -4,8 +4,7 @@ import { routerHook } from '@decky/api'
 import { GiMusicalNotes } from 'react-icons/gi'
 
 import Settings from './components/settings'
-import patchLibraryApp from './lib/patchLibraryApp'
-import patchContextMenu, { getLibraryContextMenu } from './lib/patchContextMenu'
+import patchLibraryApp, { APP_PAGE_ROUTE } from './lib/patchLibraryApp'
 import ChangeTheme from './components/changeTheme'
 import {
   AudioLoaderCompatState,
@@ -32,8 +31,6 @@ export default definePlugin(() => {
     }
   )
 
-  const patchedMenu = patchContextMenu(getLibraryContextMenu())
-
   const AppStateRegistrar =
     SteamClient.GameSessions.RegisterForAppLifetimeNotifications(
       (update: AppState) => {
@@ -54,12 +51,17 @@ export default definePlugin(() => {
   return {
     title: <div className={staticClasses.Title}>{name}</div>,
     icon: <GiMusicalNotes />,
-    content: <Settings />,
+    content: (
+      <AudioLoaderCompatStateContextProvider
+        AudioLoaderCompatStateClass={state}
+      >
+        <Settings />
+      </AudioLoaderCompatStateContextProvider>
+    ),
     onDismount() {
       AppStateRegistrar.unregister()
-      routerHook.removePatch('/library/app/:appid', libraryPatch)
+      routerHook.removePatch(APP_PAGE_ROUTE, libraryPatch)
       routerHook.removeRoute('/gamethememusic/:appid')
-      patchedMenu?.unpatch()
     }
   }
 })

@@ -4,6 +4,8 @@ import { createContext, FC, useContext, useEffect, useState } from 'react'
 interface PublicAudioLoaderCompatState {
   gamesRunning: number[]
   onAppPage: boolean
+  /** Game page currently open in the library, if any. */
+  currentAppId: number | null
 }
 
 // The localThemeEntry interface refers to the theme data as given by the python function, the Theme class refers to a theme after it has been formatted and the generate function has been added
@@ -12,6 +14,7 @@ interface PublicAudioLoaderCompatStateContext
   extends PublicAudioLoaderCompatState {
   setGamesRunning(gamesRunning: number[]): void
   setOnThemePage(onAppPage: boolean): void
+  setCurrentAppId(appId: number | null): void
 }
 
 // This class creates the getter and setter functions for all of the global state data.
@@ -20,6 +23,7 @@ export class AudioLoaderCompatState {
   private gamesRunning: number[] = []
   private onThemePage: boolean = false
   private lastOnThemePageTime: number = 0
+  private currentAppId: number | null = null
 
   // You can listen to this eventBus' 'stateUpdate' event and use that to trigger a useState or other function that causes a re-render
   public eventBus = new EventTarget()
@@ -27,8 +31,16 @@ export class AudioLoaderCompatState {
   getPublicState() {
     return {
       gamesRunning: this.gamesRunning,
-      onAppPage: this.onThemePage
+      onAppPage: this.onThemePage,
+      currentAppId: this.currentAppId
     }
+  }
+
+  setCurrentAppId(appId: number | null) {
+    if (this.currentAppId === appId) return
+    this.currentAppId = appId
+    // Not forceUpdate(): it also drives AudioLoader.
+    this.eventBus.dispatchEvent(new Event('stateUpdate'))
   }
 
   setGamesRunning(gamesRunning: number[]) {
@@ -136,13 +148,16 @@ export const AudioLoaderCompatStateContextProvider: FC<ProviderProps> = ({
     AudioLoaderCompatStateClass.setGamesRunning(gamesRunning)
   const setOnThemePage = (onAppPage: boolean) =>
     AudioLoaderCompatStateClass.setOnThemePage(onAppPage)
+  const setCurrentAppId = (appId: number | null) =>
+    AudioLoaderCompatStateClass.setCurrentAppId(appId)
 
   return (
     <AudioLoaderCompatStateContext.Provider
       value={{
         ...publicState,
         setGamesRunning,
-        setOnThemePage
+        setOnThemePage,
+        setCurrentAppId
       }}
     >
       {children}

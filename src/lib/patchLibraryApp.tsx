@@ -1,9 +1,4 @@
-import {
-  afterPatch,
-  findInReactTree,
-  appDetailsClasses,
-  createReactTreePatcher
-} from '@decky/ui'
+import { afterPatch } from '@decky/ui'
 import { routerHook } from '@decky/api'
 import { ReactElement } from 'react'
 import ThemePlayer from '../components/themePlayer'
@@ -11,67 +6,35 @@ import {
   AudioLoaderCompatState,
   AudioLoaderCompatStateContextProvider
 } from '../state/AudioLoaderCompatState'
+import { diagnostics } from './diagnostics'
 
-function patchLibraryApp(AudioLoaderCompatState: AudioLoaderCompatState) {
-  return routerHook.addPatch('/library/app/:appid', (tree) => {
-    const routeProps = findInReactTree(tree, (x) => x?.renderFunc)
-    if (routeProps) {
-      const patchHandler = createReactTreePatcher(
-        [
-          (tree) =>
-            findInReactTree(
-              tree,
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (x: any) => x?.props?.children?.props?.overview
-            )?.props?.children
-        ],
-        (_: Array<Record<string, unknown>>, ret?: ReactElement) => {
-          try {
-            // Guard: appDetailsClasses can be undefined if findClassModule
-            // fails to locate the module (e.g. Valve renames HeaderLoaded).
-            const innerContainerClass = appDetailsClasses?.InnerContainer
-            if (!innerContainerClass) {
-              console.debug(
-                'GameThemeMusic: appDetailsClasses.InnerContainer not found, skipping injection'
-              )
-              return ret
-            }
+export const APP_PAGE_ROUTE = '/library/app/:appid'
 
-            const container = findInReactTree(
-              ret,
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (x: any) =>
-                Array.isArray(x?.props?.children) &&
-                x?.props?.className?.includes(innerContainerClass)
-            )
-            if (typeof container !== 'object') {
-              console.debug(
-                'GameThemeMusic: InnerContainer element not found in app-details tree'
-              )
-              return ret
-            }
-
-            container.props.children.push(
-              <AudioLoaderCompatStateContextProvider
-                AudioLoaderCompatStateClass={AudioLoaderCompatState}
-              >
-                <ThemePlayer />
-              </AudioLoaderCompatStateContextProvider>
-            )
-
-            return ret
-          } catch (e) {
-            console.debug('GameThemeMusic: patchLibraryApp handler failed', e)
-            return ret
-          }
-        }
+/**
+ * The plugin's only hook into Steam's UI. Uses Decky's route patch seam only:
+ * ThemePlayer renders nothing, so it goes next to the page instead of inside it.
+ * Patch `children.type`, never replace the element: other plugins read `children.props`.
+ */
+export default function patchLibraryApp(state: AudioLoaderCompatState) {
+  return routerHook.addPatch(APP_PAGE_ROUTE, (props) => {
+    try {
+      afterPatch(
+        props.children as ReactElement,
+        'type',
+        (_: unknown[], ret: ReactElement) => (
+          <>
+            {ret}
+            <AudioLoaderCompatStateContextProvider
+              AudioLoaderCompatStateClass={state}
+            >
+              <ThemePlayer />
+            </AudioLoaderCompatStateContextProvider>
+          </>
+        )
       )
-
-      afterPatch(routeProps, 'renderFunc', patchHandler)
+    } catch (e) {
+      diagnostics.fail('gamePage', e)
     }
-
-    return tree
+    return props
   })
 }
-
-export default patchLibraryApp

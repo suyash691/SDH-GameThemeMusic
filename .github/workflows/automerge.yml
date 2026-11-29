@@ -1,0 +1,54 @@
+name: Auto-merge dependency updates
+
+# Merges Dependabot PRs after the build passes, unless a package jumps a major version.
+# Uses workflow_run so no branch-protection setting is required.
+on:
+  workflow_run:
+    workflows: ['Build and Release Game Theme Music']
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge if no major version changes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          NUMBER=$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$NUMBER" ]; then
+            echo "No open pull request for $HEAD_BRANCH"
+            exit 0
+          fi
+          gh pr view "$NUMBER" --repo "$REPO" --json title,body --jq '.title + "\n" + .body' > pr.txt
+
+          # Dependabot writes "from 1.2.3 to 2.0.0" per package.
+          if python3 - <<'PY'
+          import re, sys
+          text = open("pr.txt").read()
+          majors = [
+              (old, new)
+              for old, new in re.findall(r" from (\d+)(?:\.[\w.\-]*)? to (\d+)(?:\.[\w.\-]*)?\b", text)
+              if old != new
+          ]
+          sys.exit(1 if majors else 0)
+          PY
+          then
+            gh pr merge "$NUMBER" --repo "$REPO" --squash --delete-branch
+            # GITHUB_TOKEN merges do not trigger the push build; start it for the nightly.
+            gh workflow run build.yml --repo "$REPO" --ref main
+          else
+            gh pr comment "$NUMBER" --repo "$REPO" --body "Contains a major version bump, so it is left for a human to review."
+          fi

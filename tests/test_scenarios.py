@@ -8,6 +8,7 @@ import os
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 
+import main
 from main import Plugin
 
 
@@ -1076,3 +1077,49 @@ class TestFinal100Coverage:
             MockSession.return_value.__aexit__ = AsyncMock(return_value=False)
             result = await plugin.get_steam_soundtrack_name("1")
         assert result is None
+
+
+# ─── Scenario: yt-dlp self-update ───
+
+
+class TestYtDlpSelfUpdate:
+    """Prefer the self-updated copy; fall back to bundled when it breaks."""
+
+    @pytest.fixture
+    def ytdlp_paths(self, tmp_path, monkeypatch):
+        bundled = tmp_path / "plugin" / "bin" / "yt-dlp"
+        updated = tmp_path / "runtime" / "bin" / "yt-dlp"
+        bundled.parent.mkdir(parents=True)
+        bundled.write_bytes(b"#!/bin/sh\necho bundled\n")
+        monkeypatch.setattr(main, "bundled_ytdlp_path", lambda: str(bundled))
+        monkeypatch.setattr(main, "updated_ytdlp_path", lambda: str(updated))
+        return bundled, updated
+
+    def test_prefers_self_updated_copy_when_present(self, ytdlp_paths):
+        bundled, updated = ytdlp_paths
+        assert main.get_ytdlp_path() == str(bundled)
+        updated.parent.mkdir(parents=True)
+        updated.write_bytes(b"#!/bin/sh\necho updated\n")
+        assert main.get_ytdlp_path() == str(updated)
+
+    @pytest.mark.asyncio
+    async def test_broken_updated_copy_is_dropped_and_working_copy_kept(self, plugin, ytdlp_paths):
+        bundled, updated = ytdlp_paths
+        update_process = AsyncMock()
+        update_process.returncode = 0
+        update_process.communicate = AsyncMock(return_value=(b"yt-dlp is up to date", None))
+
+        # Broken update: copy removed, bundled binary used.
+        plugin._ytdlp_version = AsyncMock(return_value=None)
+        with patch("asyncio.create_subprocess_exec", return_value=update_process):
+            await plugin._update_ytdlp()
+        assert not updated.exists()
+        assert main.get_ytdlp_path() == str(bundled)
+
+        # Working update: copy kept and used.
+        plugin._ytdlp_version = AsyncMock(return_value="2026.11.01")
+        with patch("asyncio.create_subprocess_exec", return_value=update_process):
+            await plugin._update_ytdlp()
+        assert updated.exists()
+        assert main.get_ytdlp_path() == str(updated)
+        assert await plugin.get_ytdlp_version() == "2026.11.01 (self-updated)"

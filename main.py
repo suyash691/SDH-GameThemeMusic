@@ -8,6 +8,7 @@ import logging
 import os
 import platform
 import re
+import shutil
 import ssl
 
 import aiohttp
@@ -21,11 +22,28 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 FILE_SERVER_PORT = 40510
+YTDLP_UPDATE_INTERVAL_S = 24 * 60 * 60
+YTDLP_ENV = {**os.environ, "LD_LIBRARY_PATH": "/usr/lib:/usr/lib64:/lib:/lib64"}
+
+
+def ytdlp_binary_name() -> str:
+    return "yt-dlp.exe" if platform.system() == "Windows" else "yt-dlp"
+
+
+def bundled_ytdlp_path() -> str:
+    """Shipped in the plugin zip; read-only."""
+    return os.path.join(decky.DECKY_PLUGIN_DIR, "bin", ytdlp_binary_name())
+
+
+def updated_ytdlp_path() -> str:
+    """Our copy, kept current by `yt-dlp -U`."""
+    return os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "bin", ytdlp_binary_name())
 
 
 def get_ytdlp_path() -> str:
-    binary = "yt-dlp.exe" if platform.system() == "Windows" else "yt-dlp"
-    return os.path.join(decky.DECKY_PLUGIN_DIR, "bin", binary)
+    """Prefer the self-updated copy; fall back to the bundled binary."""
+    updated = updated_ytdlp_path()
+    return updated if os.path.exists(updated) else bundled_ytdlp_path()
 
 
 def track_score(link: str, index: int) -> int:
@@ -75,6 +93,7 @@ class Plugin:
     ssl_context = ssl.create_default_context(cafile=certifi.where())
     file_server_runner: aiohttp.web.AppRunner | None = None
     file_server_available: bool = False
+    ytdlp_update_task: asyncio.Task | None = None
 
     async def _start_file_server(self):
         os.makedirs(self.music_path, exist_ok=True)
@@ -102,9 +121,13 @@ class Plugin:
             name="config", settings_directory=decky.DECKY_PLUGIN_SETTINGS_DIR
         )
         await self._start_file_server()
+        self.ytdlp_update_task = asyncio.create_task(self._ytdlp_update_loop())
         logger.info("Plugin initialized.")
 
     async def _unload(self):
+        if self.ytdlp_update_task is not None:
+            self.ytdlp_update_task.cancel()
+            self.ytdlp_update_task = None
         await self._stop_file_server()
         if self.yt_process is not None and self.yt_process.returncode is None:
             self.yt_process.terminate()
@@ -161,6 +184,65 @@ class Plugin:
 
     # --- YouTube (yt-dlp) ---
 
+    async def _ytdlp_version(self, path: str) -> str | None:
+        """Version string, or None if the binary does not run."""
+        try:
+            process = await asyncio.create_subprocess_exec(
+                path, "--version",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+                env=YTDLP_ENV,
+            )
+            stdout, _ = await asyncio.wait_for(process.communicate(), timeout=30)
+            version = stdout.decode(errors="replace").strip()
+            return version if process.returncode == 0 and version else None
+        except Exception as e:
+            logger.debug(f"yt-dlp --version failed for {path}: {e}")
+            return None
+
+    async def get_ytdlp_version(self) -> str | None:
+        """Version of the binary that will run, for the Diagnostics panel."""
+        path = get_ytdlp_path()
+        version = await self._ytdlp_version(path)
+        if version is None:
+            return None
+        source = "self-updated" if path == updated_ytdlp_path() else "bundled"
+        return f"{version} ({source})"
+
+    async def _update_ytdlp(self) -> None:
+        """Copy the bundled binary once, run `yt-dlp -U` on the copy, drop it if it breaks."""
+        bundled = bundled_ytdlp_path()
+        updated = updated_ytdlp_path()
+        if not os.path.exists(bundled):
+            return
+        try:
+            if not os.path.exists(updated):
+                os.makedirs(os.path.dirname(updated), exist_ok=True)
+                shutil.copy2(bundled, updated)
+            os.chmod(updated, 0o755)
+
+            process = await asyncio.create_subprocess_exec(
+                updated, "-U",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+                env=YTDLP_ENV,
+            )
+            stdout, _ = await asyncio.wait_for(process.communicate(), timeout=180)
+            logger.info(f"yt-dlp -U: {stdout.decode(errors='replace').strip()[-200:]}")
+
+            if await self._ytdlp_version(updated) is None:
+                logger.warning("Updated yt-dlp does not run; falling back to the bundled binary")
+                os.remove(updated)
+        except Exception as e:
+            logger.warning(f"yt-dlp self-update skipped: {e}")
+
+    async def _ytdlp_update_loop(self) -> None:
+        if not os.path.exists(bundled_ytdlp_path()):
+            return
+        while True:
+            await self._update_ytdlp()
+            await asyncio.sleep(YTDLP_UPDATE_INTERVAL_S)
+
     async def search_yt(self, term: str):
         ytdlp_path = get_ytdlp_path()
         if os.path.exists(ytdlp_path):
@@ -179,7 +261,7 @@ class Plugin:
             "--match-filters", f"duration<?{20*60}",
             stdout=asyncio.subprocess.PIPE,
             limit=10 * 1024**2,
-            env={**os.environ, 'LD_LIBRARY_PATH': '/usr/lib:/usr/lib64:/lib:/lib64'},
+            env=YTDLP_ENV,
         )
 
     async def next_yt_result(self):
@@ -234,7 +316,7 @@ class Plugin:
             "-j",
             "-f", "bestaudio",
             stdout=asyncio.subprocess.PIPE,
-            env={**os.environ, 'LD_LIBRARY_PATH': '/usr/lib:/usr/lib64:/lib:/lib64'},
+            env=YTDLP_ENV,
         )
         if result.stdout is None or not (output := (await result.stdout.read()).strip()):
             return None
@@ -251,7 +333,7 @@ class Plugin:
             "-f", "bestaudio",
             "-o", "%(id)s.%(ext)s",
             "-P", self.music_path,
-            env={**os.environ, 'LD_LIBRARY_PATH': '/usr/lib:/usr/lib64:/lib:/lib64'},
+            env=YTDLP_ENV,
         )
         await process.communicate()
         original_path = os.path.join(self.music_path, f"{id}.m4a")

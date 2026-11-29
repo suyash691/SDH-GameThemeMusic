@@ -1,59 +1,11 @@
 // https://github.com/hulkrelax/deckfaqs/blob/0dbc26ebd19f4b6e1bc06e5b4c940b1ba77fed22/src/SteamClient.d.ts
 
-// The global `SteamClient` object is now fully typed by @decky/ui (>=4.11),
-// including `GameSessions.RegisterForAppLifetimeNotifications`, which is the
-// only member this plugin uses. Re-declaring it here caused a duplicate-identifier
-// clash (TS2300), so the local namespace has been removed. The project-specific
-// types below (appStore, AppState, AppOverview, enums) are kept because @decky/ui
-// either does not provide them or does not conflict with them.
-
-declare const enum DisplayStatus {
-  Invalid = 0,
-  Launching = 1,
-  Uninstalling = 2,
-  Installing = 3,
-  Running = 4,
-  Validating = 5,
-  Updating = 6,
-  Downloading = 7,
-  Synchronizing = 8,
-  ReadyToInstall = 9,
-  ReadyToPreload = 10,
-  ReadyToLaunch = 11,
-  RegionRestricted = 12,
-  PresaleOnly = 13,
-  InvalidPlatform = 14,
-  PreloadComplete = 16,
-  BorrowerLocked = 17,
-  UpdatePaused = 18,
-  UpdateQueued = 19,
-  UpdateRequired = 20,
-  UpdateDisabled = 21,
-  DownloadPaused = 22,
-  DownloadQueued = 23,
-  DownloadRequired = 24,
-  DownloadDisabled = 25,
-  LicensePending = 26,
-  LicenseExpired = 27,
-  AvailForFree = 28,
-  AvailToBorrow = 29,
-  AvailGuestPass = 30,
-  Purchase = 31,
-  Unavailable = 32,
-  NotLaunchable = 33,
-  CloudError = 34,
-  CloudOutOfDate = 35,
-  Terminating = 36
-}
+// SteamClient and appStore come typed from @decky/ui; only what it lacks is declared here.
 
 type AppState = {
   unAppID: number
   nInstanceID: number
   bRunning: boolean
-}
-
-declare namespace appStore {
-  function GetAppOverviewByGameID(appId: number): AppOverview
 }
 
 type RegisteredEvent = {
@@ -71,14 +23,6 @@ type Shortcut = {
     strArguments: string
     strIconPath: string
   }
-}
-
-type AppOverview = {
-  app_type: number
-  appid: string
-  display_name: string
-  display_status: DisplayStatus
-  sort_as: string
 }
 
 type App = {

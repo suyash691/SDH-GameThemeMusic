@@ -1,13 +1,14 @@
 name: Update yt-dlp
 
+# Bumps the bundled yt-dlp to the latest release after verifying its SHA-256 and running it.
 on:
   schedule:
-    - cron: '0 6 * * 1'  # Every Monday at 6am UTC
+    - cron: '0 6 * * 1' # Every Monday at 6am UTC
   workflow_dispatch:
 
 permissions:
   contents: write
-  pull-requests: write
+  actions: write
 
 jobs:
   update:
@@ -28,33 +29,55 @@ jobs:
             echo "update=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: Download and verify the new binary
+        id: verify
+        if: steps.check.outputs.update == 'true'
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/yt-dlp/yt-dlp/releases/download/${LATEST}"
+          curl -sSL -o yt-dlp "${BASE}/yt-dlp"
+          HASH=$(curl -sSL "${BASE}/SHA2-256SUMS" | grep -E "^[a-f0-9]+ +yt-dlp$" | cut -d' ' -f1)
+          test -n "$HASH"
+          echo "${HASH}  yt-dlp" | sha256sum -c -
+          chmod +x yt-dlp
+          ./yt-dlp --version
+          echo "hash=$HASH" >> $GITHUB_OUTPUT
+
       - name: Update package.json
         if: steps.check.outputs.update == 'true'
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+          HASH: ${{ steps.verify.outputs.hash }}
         run: |
-          LATEST=${{ steps.check.outputs.latest }}
-          URL="https://github.com/yt-dlp/yt-dlp/releases/download/${LATEST}/yt-dlp"
-          HASH=$(curl -sL "https://github.com/yt-dlp/yt-dlp/releases/download/${LATEST}/SHA2-256SUMS" | grep "^[a-f0-9]* *yt-dlp$" | cut -d' ' -f1)
-          python3 -c "
-          import json
-          with open('package.json', 'r') as f:
+          python3 - <<'PY'
+          import json, os
+          latest, hash_ = os.environ["LATEST"], os.environ["HASH"]
+          with open("package.json") as f:
               data = json.load(f)
-          data['remote_binary'][0]['url'] = '${URL}'
-          data['remote_binary'][0]['sha256hash'] = '${HASH}'
-          with open('package.json', 'w') as f:
+          data["remote_binary"][0]["url"] = f"https://github.com/yt-dlp/yt-dlp/releases/download/{latest}/yt-dlp"
+          data["remote_binary"][0]["sha256hash"] = hash_
+          with open("package.json", "w") as f:
               json.dump(data, f, indent=2)
-              f.write('\n')
-          "
+              f.write("\n")
+          PY
           echo "Updated yt-dlp from ${{ steps.check.outputs.current }} to ${LATEST}"
 
-      - name: Create Pull Request
+      - name: Commit to main
         if: steps.check.outputs.update == 'true'
-        uses: peter-evans/create-pull-request@v7
-        with:
-          commit-message: "Update yt-dlp to ${{ steps.check.outputs.latest }}"
-          title: "Update yt-dlp to ${{ steps.check.outputs.latest }}"
-          body: |
-            Automated yt-dlp update from `${{ steps.check.outputs.current }}` to `${{ steps.check.outputs.latest }}`.
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "Update yt-dlp to ${LATEST}" -m "Verified against SHA2-256SUMS and run once in CI."
+          git push origin HEAD:main
 
-            [Release notes](https://github.com/yt-dlp/yt-dlp/releases/tag/${{ steps.check.outputs.latest }})
-          branch: update-yt-dlp
-          delete-branch: true
+      - name: Refresh the nightly build
+        if: steps.check.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # GITHUB_TOKEN pushes do not trigger the push build.
+        run: gh workflow run build.yml --repo "${{ github.repository }}" --ref main

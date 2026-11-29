@@ -14,7 +14,8 @@ const mockFns: Record<string, (...args: unknown[]) => unknown> = {
   import_cache: async () => ({}),
   list_cache_backups: async () => [],
   clear_cache: async () => {},
-  clear_downloads: async () => {}
+  clear_downloads: async () => {},
+  get_ytdlp_version: async () => null
 }
 
 export function callable(name: string) {

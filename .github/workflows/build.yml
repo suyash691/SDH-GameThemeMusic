@@ -97,6 +97,44 @@ jobs:
           name: SDH-GameThemeMusic
           path: out/extracted/
 
+  nightly:
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: SDH-GameThemeMusic
+          path: out
+
+      - name: Create archive
+        run: |
+          cd out
+          zip -r "../Game Theme Music.zip" "Game Theme Music"
+
+      - name: Move the nightly tag to this commit
+        run: |
+          git tag -f nightly "${{ github.sha }}"
+          git push -f origin nightly
+
+      - name: Publish pre-release
+        uses: ncipollo/release-action@v1
+        with:
+          tag: nightly
+          name: Nightly (latest main)
+          prerelease: true
+          allowUpdates: true
+          removeArtifacts: true
+          artifacts: 'Game Theme Music.zip'
+          body: |
+            Latest build of `main` (${{ github.sha }}). For testing on Steam Beta.
+
+            Decky -> Settings -> Developer -> Install Plugin from URL:
+            https://github.com/${{ github.repository }}/releases/download/nightly/Game.Theme.Music.zip
+          token: ${{ secrets.GITHUB_TOKEN }}
+
   release:
     needs: [test, build]
     if: startsWith(github.ref, 'refs/tags/v')

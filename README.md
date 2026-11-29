@@ -14,12 +14,21 @@ This plugin will find a game's theme music based on the game's name and play it 
 
 An internet connection is required. It also supports non-Steam games.
 
-The song that plays can be customised via the game's context menu.
-
-![The song that plays can be customised via the games context menu.](./assets/screenshot2.jpg)
+To change the song, open a game's page, open the Quick Access menu and press **Change music for <game>** in the plugin's panel. The same panel has a **Diagnostics** row that shows whether the plugin is hooked into the current Steam build.
 
 ## Installation
 
 This plugin requires [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader).
 
 Install from the Decky plugin store, or download the latest release zip and install via Decky settings.
+
+On Steam Beta? The [nightly pre-release](https://github.com/suyash691/SDH-GameThemeMusic/releases/tag/nightly) is built from every push to `main`.
+
+## Surviving Steam and Decky updates
+
+Steam's UI has no public API, so the plugin only touches what is stable:
+
+- Decky's exported API (`routerHook`, `@decky/ui` components, `Navigation`) and `SteamClient` / `appStore`.
+- No webpack or ES-module scanning, no matching of minified source, no React fiber fields, no prototype patches, no CSS class lookups.
+
+The single Steam-facing hook lives in `src/lib/patchLibraryApp.tsx` and reports to the Diagnostics row. yt-dlp updates itself on the Deck (`yt-dlp -U`, daily); the bundled copy and the npm dependencies are bumped by scheduled workflows and merged automatically when the build passes.
