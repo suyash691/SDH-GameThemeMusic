@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config'
 import path from 'path'
 
+const __dirname = import.meta.dirname;
+
 export default defineConfig({
   test: {
     environment: 'jsdom',
