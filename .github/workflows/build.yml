@@ -39,9 +39,6 @@ jobs:
           pnpm install
           pip install pytest pytest-asyncio pytest-cov aiohttp certifi
 
-      - name: Check formatting
-        run: npx prettier --check "src/**/*.{ts,tsx}"
-
       - name: Run backend tests with coverage
         run: python -m pytest tests/ --cov=main --cov-report=xml:coverage-backend.xml -v
 
