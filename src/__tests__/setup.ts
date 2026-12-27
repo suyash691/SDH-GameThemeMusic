@@ -1,4 +1,5 @@
-import { vi } from 'vitest'
+// prettier-ignore
+import { vi } from 'vitest';
 
 // Mock localforage
 vi.mock('localforage', () => ({

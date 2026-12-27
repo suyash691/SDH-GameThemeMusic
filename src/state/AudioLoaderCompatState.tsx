@@ -10,8 +10,7 @@ interface PublicAudioLoaderCompatState {
 
 // The localThemeEntry interface refers to the theme data as given by the python function, the Theme class refers to a theme after it has been formatted and the generate function has been added
 
-interface PublicAudioLoaderCompatStateContext
-  extends PublicAudioLoaderCompatState {
+interface PublicAudioLoaderCompatStateContext extends PublicAudioLoaderCompatState {
   setGamesRunning(gamesRunning: number[]): void
   setOnThemePage(onAppPage: boolean): void
   setCurrentAppId(appId: number | null): void
