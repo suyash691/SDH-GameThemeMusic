@@ -1,3 +1,4 @@
+// prettier-ignore
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import localforage from 'localforage'
 import {
