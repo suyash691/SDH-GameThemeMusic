@@ -60,7 +60,7 @@
   "dependencies": {
     "@decky/api": "^1.2.0",
     "localforage": "^1.10.0",
-    "qrcode.react": "^4.1.0",
+    "qrcode.react": "^4.2.0",
     "react-icons": "^5.7.0",
     "tslib": "^2.9.1"
   },
